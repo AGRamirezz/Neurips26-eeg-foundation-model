@@ -8,7 +8,7 @@ band rotation, in `track4_02_eegnet.ipynb`.
 
 Input handling repeats the prepare notebook exactly, so training and scoring see the
 same data: per-window, per-channel mean removal, resampling from the harness's 2 kHz
-to 1 kHz with the same rfft function, and volts to microvolts. EEGNet's output (about
+to 1 kHz with the same rfft function, and volts to microvolts; the input unit is detected (see `to_volts`). EEGNet's output (about
 31 steps per second) is linearly upsampled to 200 Hz; the harness then stretches that
 to 2 kHz by nearest neighbour. Electrodes are matched by name, and a zip may hold
 several seeds whose predictions are averaged.
@@ -22,6 +22,20 @@ from torch import nn
 
 from benchmark_utils.base_solver import CompetSolver
 from braindecode.models import EEGNet
+
+
+# The harness supplied volts before neuralbench 0.4.0 and supplies microvolts since.
+# Real EMG after mean removal has a per-channel sd of about 3e-5 V (30 uV); an amplitude
+# below this threshold is volts, above it microvolts. The two ranges are 6 orders apart,
+# so the cut is not sensitive. Decided per window from the median channel sd, so one
+# bad electrode cannot flip it; a flat (all-zero) window maps to zero either way.
+VOLTS_BELOW = 0.05
+
+
+def to_volts(x):
+    """x: (B, C, T) with the mean already removed. Returns volts, whatever came in."""
+    sd = x.std(-1).median(-1).values                       # (B,)
+    return torch.where((sd < VOLTS_BELOW)[:, None, None], x, x * 1e-6)
 
 
 def resample_fft(x, n_out):
@@ -93,7 +107,7 @@ class ChannelMatchedPose:
         for dst, src in enumerate(self.src):
             if src >= 0:
                 out[:, dst] = X[:, src]
-        out = out - out.mean(-1, keepdim=True)                       # as in prepare
+        out = to_volts(out - out.mean(-1, keepdim=True))             # as in prepare
         n_out = int(round(out.shape[-1] * cfg["sfreq"] / self.in_sfreq))
         out = resample_fft(out, n_out) * cfg["emg_scale"]
         n = int(cfg["n_times"])

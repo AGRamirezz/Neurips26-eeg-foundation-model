@@ -8,7 +8,8 @@ weights start from Meta's released regression checkpoint
 
 Input handling repeats what the model saw in training: per-window, per-channel mean
 removal, a round trip through 1 kHz with the same rfft resampler (the training windows
-were stored at 1 kHz), and volts to microvolts, the scale the checkpoint expects. The
+were stored at 1 kHz), and volts to microvolts, the scale the checkpoint expects. The input unit is detected
+(see `to_volts`), so volts and microvolts both work. The
 model consumes 1,790 samples of lead-in before its first prediction and the harness
 gives none, so the window's first 1,790 samples are mirrored in front of it. Electrodes
 are matched by name; output is (B, 20, T) radians at the input rate.
@@ -20,6 +21,20 @@ import torch
 
 from benchmark_utils.base_solver import CompetSolver
 from braindecode.models import VEMG2Pose
+
+
+# The harness supplied volts before neuralbench 0.4.0 and supplies microvolts since.
+# Real EMG after mean removal has a per-channel sd of about 3e-5 V (30 uV); an amplitude
+# below this threshold is volts, above it microvolts. The two ranges are 6 orders apart,
+# so the cut is not sensitive. Decided per window from the median channel sd, so one
+# bad electrode cannot flip it; a flat (all-zero) window maps to zero either way.
+VOLTS_BELOW = 0.05
+
+
+def to_volts(x):
+    """x: (B, C, T) with the mean already removed. Returns volts, whatever came in."""
+    sd = x.std(-1).median(-1).values                       # (B,)
+    return torch.where((sd < VOLTS_BELOW)[:, None, None], x, x * 1e-6)
 
 
 def resample_fft(x, n_out):
@@ -71,7 +86,7 @@ class ChannelMatchedVEMG2Pose:
         for dst, src in enumerate(self.src):
             if src >= 0:
                 x[:, dst] = X[:, src]
-        x = x - x.mean(-1, keepdim=True)
+        x = to_volts(x - x.mean(-1, keepdim=True))
         n_model = int(round(x.shape[-1] * cfg["model_sfreq"] / self.in_sfreq))
         n_stored = int(round(x.shape[-1] * cfg["stored_sfreq"] / self.in_sfreq))
         x = resample_fft(resample_fft(x, n_stored), n_model) * cfg["emg_scale"]
