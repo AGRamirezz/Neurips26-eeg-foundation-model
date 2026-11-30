@@ -7,6 +7,8 @@ containing it would only load against the exact window length it was saved at.
 Dropping it lets one 277 MB file serve any dimensions the server hands us, at
 the cost of the head starting random.
 
+Status: a floor submission, historical. It carries no trained head.
+
 Consequence, stated plainly: this scores at chance. A random linear map into
 the target embedding space carries no information about which image was seen.
 What it measures is inference cost for a 69M-parameter transformer on the real

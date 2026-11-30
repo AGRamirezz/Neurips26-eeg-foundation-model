@@ -12,6 +12,9 @@ length; REVE's own `final_layer` flattens and so is corpus-specific.
 
 Input is resampled to 200 Hz to match pretraining, z-scored per channel and clipped at
 15 SD, matching how the training windows were built.
+
+Status: superseded by `track1_image_reve_lora_perchan.py` (per-electrode head). With this pooled head the
+attention-LoRA variants stayed at chance (rank about 0.500; PLAN.md section 2c).
 """
 
 import os

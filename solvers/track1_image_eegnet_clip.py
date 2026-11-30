@@ -1,9 +1,13 @@
 """Track 01 submission: EEGNet trained with a CLIP retrieval loss.
 
 The model and loss follow the organisers' `eegnet_clip.py` baseline; the weights
-come from `track1_07_eegnet.ipynb`, trained on Alljoined-1.6M with the harness's
-own preprocessing, so the scoring data is prepared exactly as the training data
-was.
+come from `track1_07_eegnet.ipynb`, trained with the harness's own preprocessing on
+Alljoined-1.6M (first runs) or THINGS-EEG2 windows (later runs), so the scoring data
+is prepared exactly as the training data was.
+
+Status: the warm-up EEGNet baseline (warm-up top-5 0.0402 on Alljoined training,
+0.1082 on THINGS-EEG2 with 6,000 windows per person); superseded by REVE (warm-up) and
+by `track1_image_eegnet2.py` (sealed montage).
 
 EEGNet learns one spatial weight per electrode, in the order it was trained on.
 The scoring data may come from a different headset (the warm-up uses a 63-channel

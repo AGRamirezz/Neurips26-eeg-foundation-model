@@ -1,9 +1,12 @@
 """Track 01 submission: a CNN that reads the raw EEG window as an image.
 
-The window (electrodes x time, 120 Hz) is standardised per window and fed to either a ResNet18
-(ResNet18/50/101: ImageNet weights adapted to one input channel, then fine-tuned with LoRA on the
-convolutions, merged into plain weights before export) or a small CNN trained from scratch. A small head maps
-the pooled features to the 1536-d target embedding. Nothing depends on an install at evaluation
+The window (electrodes x time, 120 Hz) is standardised per window and fed to either a ResNet (18, 50 or
+101: ImageNet weights adapted to one input channel, then fine-tuned with LoRA on the convolutions, merged into
+plain weights before export) or a small CNN trained from scratch. A small head maps the pooled features to the
+1536-d target embedding.
+
+Status: exploratory, negative. Trained by `track1_13_cnn_alljoined`; on held-out Alljoined people it stayed at
+chance (2.62% per window, 2.20% subject-aggregated, chance 2.50%). Kept for the record; not submitted. Nothing depends on an install at evaluation
 beyond torch: the networks are plain torch modules defined here, with ResNet18 parameter names
 identical to torchvision's, so the pretrained weights load by name.
 

@@ -14,6 +14,9 @@ matters because the corpora in play disagree on both.
 Input is resampled to 200 Hz to match REVE's pretraining, then z-scored per channel
 and clipped at 15 SD, which is what the training features saw. The feature
 standardisation used during fitting is already folded into the linear weights.
+
+Status: historical. The frozen ridge probe scored at chance (rank 0.4998, top-5 2.48% against 2.50%;
+`track1_03_head`, PLAN.md section 2c).
 """
 
 import os
