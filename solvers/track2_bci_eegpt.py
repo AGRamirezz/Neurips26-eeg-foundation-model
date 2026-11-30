@@ -1,5 +1,7 @@
 """Track 02 submission: pretrained EEGPT encoder, head rebuilt from meta.
 
+Status: exploratory and never trained or submitted; no Track 2 notebook uses it. Kept as a record of the idea.
+
 Checkpoint is `braindecode/eegpt-pretrained`. Chosen for domain: EEGPT's
 pretraining corpus is PhysioNetMI (109 subjects of motor imagery) plus the
 Tsinghua SSVEP benchmark and M3CV. Of the available encoders it is the only one

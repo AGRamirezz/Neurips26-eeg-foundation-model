@@ -1,5 +1,9 @@
 """Track 02 submission: pretrained REVE with LoRA adapters and a head, averaged over seeds.
 
+Status: final REVE solver. The REVE zip with per-window normalisation scored 0.449 on the sealed set (local unseen
+proxy 0.462); the session-scaled variant (`input_norm: session`) has no sealed score recorded. Local folds: unseen
+0.502 / seen 0.589 / mix 0.545.
+
 The encoder is `brain-bzh/reve-base`. Its weights ship once, in `encoder.pt`, and stay
 frozen. Each seed ships only its LoRA adapters (rank r, on the 44 attention projections
 `transformer.layers.*.0.{to_qkv,to_out}`, and optionally a weak adapter on the two

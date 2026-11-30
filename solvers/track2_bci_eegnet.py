@@ -1,5 +1,7 @@
 """Track 02 submission: EEGNet classifying cued mental commands.
 
+Status: warm-up baseline, superseded by the REVE and covariance solvers; no sealed score recorded.
+
 The model follows the organisers' `eegnet.py` baseline (braindecode EEGNet,
 cross-entropy). The weights come from `track2_02_eegnet.ipynb`, trained on
 PROTEUS (NEMAR nm000290) windows made with the harness's own preprocessing.
@@ -7,7 +9,7 @@ A zip may hold several copies trained from different seeds; their class
 probabilities are averaged before the argmax.
 
 The streaming contract (warm-up and sealed): windows reach `predict` one at a
-time (`B = 1`) in chronological order within each participant x session, and
+time (`B = 1`) within each participant x session, and
 each session runs on a fresh `copy.deepcopy` of this model after calling its
 optional `reset_state()`. `reset_state` clears the optional running
 per-channel mean/variance kept by the per-window standardizer, which is the

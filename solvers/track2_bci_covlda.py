@@ -1,16 +1,20 @@
 """Track 02 submission: covariance -> tangent space -> LDA, with a causal per-session reference.
 
+Status: final; scored 0.528 on the sealed set (rank 175 on the board we saw; local unseen 0.506 / seen 0.650 / mix 0.578).
+
 No pretrained network and no GPU. For every window the model:
   1. matches incoming electrodes to the trained ones by name (extras ignored, missing ones zero-filled),
-  2. band-filters the full window (FFT mask) in each band of the config,
+  2. cuts the window into the pieces of the config ("pieces": start and length in seconds, for example two 2 s halves of the
+     4 s window; no "pieces" = the whole window), and for every piece band-filters it (FFT mask) in each band of the config,
   3. computes an OAS-shrunk electrode covariance matrix per band,
   4. whitens it against a reference covariance and takes the matrix log (the tangent space),
      listing the upper triangle (off-diagonals x sqrt(2)),
-  5. applies a linear classifier (the exported LDA weights) and returns the arg-max class.
+  5. applies a linear classifier (the exported LDA weights) to each piece, averages the class probabilities over the pieces
+     and returns the arg-max class: one label per window.
 
-The reference is causal: the log-Euclidean mean of the windows BEFORE this one in the same session,
-blended with the training prior (weight n0 windows). The only state is a running sum of log-covariances
-and a window count; `reset_state` clears it, and the harness calls it at the start of every session.
+The reference is causal and kept per piece: the log-Euclidean mean of the same piece of the windows delivered BEFORE this one in
+the same session (delivery order, which the organisers say is not recording order), blended with the training prior (weight n0 windows). The only state is a running sum of log-covariances
+per piece and band and a window count; `reset_state` clears it, and the harness calls it at the start of every session.
 
 The feature code matches `track2_03_sealed_eval.ipynb` (Step 2d); keep the two in step. Everything runs on CPU
 in float64: a 41 x 41 eigendecomposition is faster there than a GPU round trip.
@@ -76,7 +80,11 @@ class CovLDA:
         self.n0 = float(cfg["n0"])
         self.fs = float(cfg["sfreq"])
         self.in_sfreq = float(in_sfreq)
-        self.prior = {name: state[f"prior_{name}"].double() for name, _, _ in self.bands}
+        pieces = cfg.get("pieces")
+        self.legacy = pieces is None                  # older configs: one piece, the whole window (or "crop")
+        self.pieces = [cfg.get("crop")] if self.legacy else [list(p) for p in pieces]   # [start_s, length_s] or None
+        self.prior = {(k, name): state[f"prior_{name}" if self.legacy else f"prior_{k}_{name}"].double()
+                      for k in range(len(self.pieces)) for name, _, _ in self.bands}
         self.coef = state["coef"].double()                      # (classes, features)
         self.intercept = state["intercept"].double()
         lookup = {n.casefold(): i for i, n in enumerate(in_names)}
@@ -94,7 +102,8 @@ class CovLDA:
 
     def reset_state(self):
         C = len(self.channels)
-        self.sum = {name: torch.zeros(C, C, dtype=torch.float64) for name, _, _ in self.bands}
+        self.sum = {(k, name): torch.zeros(C, C, dtype=torch.float64)
+                    for k in range(len(self.pieces)) for name, _, _ in self.bands}
         self.count = 0
 
     @torch.no_grad()
@@ -108,16 +117,23 @@ class CovLDA:
             x = resample_fft(x, int(round(x.shape[-1] * self.fs / self.in_sfreq)))
         out = []
         for i in range(x.shape[0]):                  # windows are handled in order, one at a time
-            xi = x[i:i + 1]
-            feats = []
-            for name, lo, hi in self.bands:
-                C = oas_cov(band_filter(xi, lo, hi, self.fs))
-                L_ref = (self.n0 * self.prior[name] + self.sum[name]) / (self.n0 + self.count)
-                A = sym_fn(L_ref, lambda w: torch.exp(-w / 2))
-                feats.append(tangent_vec(A @ C @ A))
-                self.sum[name] = self.sum[name] + sym_fn(C, torch.log)[0]
+            probs = 0.0
+            for k, piece in enumerate(self.pieces):
+                if piece is None:
+                    xp = x[i:i + 1]
+                else:
+                    a = int(round(piece[0] * self.fs))
+                    xp = x[i:i + 1, :, a:a + int(round(piece[1] * self.fs))]
+                feats = []
+                for name, lo, hi in self.bands:
+                    C = oas_cov(band_filter(xp, lo, hi, self.fs))
+                    L_ref = (self.n0 * self.prior[(k, name)] + self.sum[(k, name)]) / (self.n0 + self.count)
+                    A = sym_fn(L_ref, lambda w: torch.exp(-w / 2))
+                    feats.append(tangent_vec(A @ C @ A))
+                    self.sum[(k, name)] = self.sum[(k, name)] + sym_fn(C, torch.log)[0]
+                probs = probs + torch.softmax(torch.cat(feats, 1) @ self.coef.T + self.intercept, dim=-1)
             self.count += 1
-            out.append((torch.cat(feats, 1) @ self.coef.T + self.intercept).argmax(-1))
+            out.append(probs.argmax(-1))
         return torch.cat(out)
 
 
