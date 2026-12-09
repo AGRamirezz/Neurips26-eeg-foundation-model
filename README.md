@@ -6,6 +6,16 @@ that generalize beyond the conditions they were trained on, across four tracks. 
 competition has closed; this repository holds what we built, what we measured, and what we
 learned. Final leaderboard standings are not recorded here.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/figures/track2_overview_dark.png">
+    <img alt="Overview of the Track 2 approach: a stream of 4-second EEG windows, per-session alignment, a frozen pretrained encoder with LoRA or a classic covariance + LDA route, and one label per window; below, what carried over to people the model had never seen." src="docs/figures/track2_overview_light.png" width="100%">
+  </picture>
+</p>
+
+<p align="center"><em>Track 2 in one picture: the pipeline we tested and what carried over to people the model had
+never seen. Held-out-people folds, single runs, so small gaps are noise. Per-track detail is below.</em></p>
+
 ## The tracks
 
 | # | Track | Generalization shift | Sealed-phase input | Metric |
@@ -114,6 +124,8 @@ and is obtained from its own source; several are access-gated or non-commercial 
 emg2pose and Meta's VEMG2Pose checkpoint under CC-BY-NC-SA-4.0, NEMAR `nm000287` under
 CC BY-NC-SA 4.0, and the gated REVE checkpoint under its authors' terms). Check the terms of any
 dataset or checkpoint before using it.
+
+The brain icon in the overview figure is `brain-circuit` from [Lucide](https://lucide.dev) (ISC licence).
 
 ## Status
 
